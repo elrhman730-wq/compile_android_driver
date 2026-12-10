@@ -1,0 +1,25 @@
+schema: 1
+device:
+  model: SM-A137F
+  codename: a13ve
+  soc: MediaTek MT6768
+  current_kernel_family: "4.19 downstream non-GKI"
+baseline:
+  repository: https://android.googlesource.com/kernel/common
+  branch: android14-5.15-2026-10
+  tag: android14-5.15-2026-10_r3
+  commit: 17cdad94bd846796b838d289b25c1ac3e1c6090a
+  kernel_version: "5.15.216"
+  release_date: "2026-12-05"
+device_source:
+  status: not-imported
+  repository: null
+  branch: null
+  commit: null
+build_policy:
+  clean_baseline: true
+  kernelsu: false
+  susfs: false
+  kpm: false
+  external_driver_injection: false
+  abi_symbol_patching: false
