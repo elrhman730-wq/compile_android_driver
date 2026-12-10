@@ -1,0 +1,97 @@
+name: A13VE 4.19 to Android 5.15 port audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "port/a13ve-5.15-bringup" ]
+    paths:
+      - "porting/a13ve/**"
+      - "scripts/a13ve_inventory.py"
+      - ".github/workflows/a13ve-port-audit.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a13ve-port-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  inventory-and-clean-baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      DEVICE_REPO: https://github.com/elrhman730-wq/android_kernel_samsung_mt6768-k419.git
+      DEVICE_SHA: e037ce172743566d1d6ca19bdf3c729f6a352bae
+      TARGET_REPO: https://android.googlesource.com/kernel/common
+      TARGET_SHA: 17cdad94bd846796b838d289b25c1ac3e1c6090a
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git python3 bc bison flex build-essential \
+            libssl-dev libelf-dev dwarves pahole rsync zip unzip zstd lz4 libncurses-dev
+      - name: Fetch and verify pinned 4.19 device source
+        run: |
+          set -euxo pipefail
+          git init device-kernel
+          git -C device-kernel remote add origin "$DEVICE_REPO"
+          git -C device-kernel fetch --no-tags --depth=1 origin "$DEVICE_SHA"
+          git -C device-kernel checkout --detach FETCH_HEAD
+          test "$(git -C device-kernel rev-parse HEAD)" = "$DEVICE_SHA"
+          # Consume source as data only; never run its Actions workflow.
+          test ! -d device-kernel/fs/susfs
+          test ! -d device-kernel/KernelSU-Next
+          test ! -d device-kernel/drivers/kernelsu
+      - name: Fetch and verify pinned Android common 5.15
+        run: |
+          set -euxo pipefail
+          git init android-common
+          git -C android-common remote add origin "$TARGET_REPO"
+          git -C android-common fetch --no-tags --depth=1 origin "$TARGET_SHA"
+          git -C android-common checkout --detach FETCH_HEAD
+          test "$(git -C android-common rev-parse HEAD)" = "$TARGET_SHA"
+          test -f android-common/BUILD.bazel
+          test -d android-common/common
+      - name: Generate MTK and Samsung driver inventory
+        run: |
+          set -euxo pipefail
+          python3 scripts/a13ve_inventory.py \
+            --source device-kernel --target android-common/common --out reports
+          mkdir -p reports/source-metadata
+          git -C device-kernel log -1 --format='%H%n%s%n%cs' > reports/source-metadata/device-source.txt
+          git -C android-common log -1 --format='%H%n%s%n%cs' > reports/source-metadata/target-source.txt
+      - name: Prepare compatibility layer and group gates
+        run: |
+          set -euxo pipefail
+          mkdir -p reports/group-builds
+          for group in soc_clock_pinctrl iommu_dma power_thermal_pmic storage display_gpu touch_input audio camera_isp sensors connectivity samsung_board; do
+            printf 'group=%s\nstatus=blocked_until_reviewed_5_15_port_sources_exist\n' "$group" > "reports/group-builds/$group.txt"
+          done
+          cp porting/a13ve/compat/README.md reports/compatibility-layer-status.md
+      - name: Build clean Android common 5.15 arm64 baseline
+        working-directory: android-common
+        run: |
+          set -euxo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          tools/bazel run //common:kernel_aarch64_dist -- \
+            --destdir="$GITHUB_WORKSPACE/dist"
+      - name: Record baseline build result
+        if: always()
+        run: |
+          mkdir -p reports
+          if [ -d dist ] && find dist -type f | grep -q .; then
+            find dist -type f -printf '%P %s bytes\n' | sort > reports/5.15-baseline-artifacts.txt
+          else
+            echo "No distribution artifacts produced; inspect workflow logs." > reports/5.15-baseline-artifacts.txt
+          fi
+      - name: Upload audit and build artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a13ve-4.19-to-5.15-audit
+          path: |
+            reports/**
+            dist/**
+          if-no-files-found: warn
