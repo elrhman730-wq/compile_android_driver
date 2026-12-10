@@ -4,18 +4,19 @@ device:
   codename: a13ve
   soc: MediaTek MT6768
   current_kernel_family: "4.19 downstream non-GKI"
-baseline:
-  repository: https://android.googlesource.com/kernel/common
-  branch: android14-5.15-2026-10
-  tag: android14-5.15-2026-10_r3
-  commit: 17cdad94bd846796b838d289b25c1ac3e1c6090a
-  kernel_version: "5.15.216"
-  release_date: "2026-12-05"
-device_source:
-  status: not-imported
-  repository: null
-  branch: null
-  commit: null
+sources:
+  device_kernel:
+    repository: https://github.com/elrhman730-wq/android_kernel_samsung_mt6768-k419.git
+    branch: legion-mt6768
+    commit: e037ce172743566d1d6ca19bdf3c729f6a352bae
+    commit_note: "Pinned source snapshot; CI clones this SHA only and never executes the source repository's Actions workflow."
+    source_kernel: "4.19.325-cip136-st20-legion-mt6768"
+  target_kernel:
+    repository: https://android.googlesource.com/kernel/common
+    branch: android14-5.15-2026-10
+    tag: android14-5.15-2026-10_r3
+    commit: 17cdad94bd846796b838d289b25c1ac3e1c6090a
+    kernel_version: "5.15.216"
 build_policy:
   clean_baseline: true
   kernelsu: false
@@ -23,3 +24,11 @@ build_policy:
   kpm: false
   external_driver_injection: false
   abi_symbol_patching: false
+  source_workflows_executed: false
+port_status:
+  source_import: "pinned-clone-in-CI"
+  inventory: "automated"
+  compatibility_layer: "scaffold-only"
+  driver_porting: "not-yet-ported"
+  group_builds: "blocked-until-port-sources-exist"
+  device_boot_validation: "requires-physical-device"
