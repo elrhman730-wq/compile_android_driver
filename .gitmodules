@@ -1,0 +1,3 @@
+[submodule "reference/4.19"]
+	path = reference/4.19
+	url = https://github.com/elrhman730-wq/android_kernel_samsung_mt6768-k419.git
