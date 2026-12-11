@@ -1,6 +1,8 @@
 project:
   name: "ci-kade"
   plugin: "kade"
+  # Install Kade from a pinned source checkout; avoid stale Plugin Center artifact hashes.
+  plugin_source: "../_kade_plugin/plugins/kade"
 
 # Clean Android Common GKI baseline only.
 # No external modules, ABI symbol injection, KernelSU, SUSFS, or KPM.
@@ -26,6 +28,7 @@ flow:
     - "kade prepare"
     - "kade deps"
     - "kade sync"
+    - "python3 ${GITHUB_WORKSPACE}/.github/scripts/pin_gki_source.py --source ${LYENV_HOME}/workspace/android-kernel --lock ${GITHUB_WORKSPACE}/porting/a13ve/kernel-source.lock"
     - "kade build"
     - "kade export"
   post_commands: []
