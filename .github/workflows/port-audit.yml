@@ -40,7 +40,7 @@ jobs:
           import re
           from pathlib import Path
           text = Path("porting/a13ve/kernel-source.lock").read_text()
-          m = re.search(r"(?ms)^device_source:\\n.*?^  commit: ([0-9a-f]{40})$", text)
+          m = re.search(r"(?ms)^device_source:\n.*?^  commit: ([0-9a-f]{40})$", text)
           if not m:
               raise SystemExit("device_source.commit missing from lock file")
           print(m.group(1))
@@ -73,7 +73,7 @@ jobs:
         run: |
           set -euxo pipefail
           cd "$GITHUB_WORKSPACE/android-kernel/common"
-          find . -type f -printf '%P\\n' | LC_ALL=C sort > "$GITHUB_WORKSPACE/target-5.15-paths.txt"
+          find . -type f -printf '%P\n' | LC_ALL=C sort > "$GITHUB_WORKSPACE/target-5.15-paths.txt"
           python3 "$GITHUB_WORKSPACE/.github/scripts/a13ve_port_audit.py" \
             --reference "$GITHUB_WORKSPACE/reference/4.19" \
             --expected-commit b06c9be803e4d6e8621a64c7190a788a26a3e544 \
