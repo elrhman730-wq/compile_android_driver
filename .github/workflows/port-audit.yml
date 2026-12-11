@@ -1,0 +1,89 @@
+name: A13VE 4.19 to 5.15 driver inventory
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".gitmodules"
+      - "reference/4.19"
+      - ".github/workflows/port-audit.yml"
+      - ".github/scripts/a13ve_port_audit.py"
+      - ".github/scripts/pin_gki_source.py"
+      - "porting/a13ve/kernel-source.lock"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a13ve-driver-port-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  inventory:
+    name: Pin both kernels and inventory A13VE drivers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository and pinned 4.19 source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Verify 4.19 reference commit
+        run: |
+          set -euxo pipefail
+          test -d reference/4.19
+          actual="$(git -C reference/4.19 rev-parse HEAD)"
+          expected="$(python3 - <<'PY'
+          import re
+          from pathlib import Path
+          text = Path("porting/a13ve/kernel-source.lock").read_text()
+          m = re.search(r"(?ms)^device_source:\\n.*?^  commit: ([0-9a-f]{40})$", text)
+          if not m:
+              raise SystemExit("device_source.commit missing from lock file")
+          print(m.group(1))
+          PY
+          )"
+          test "$actual" = "$expected"
+          echo "Pinned A13VE 4.19 source: $actual"
+
+      - name: Install Android repo tool and Python dependency
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y git curl python3 python3-pip
+          sudo curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o /usr/local/bin/repo
+          sudo chmod 0755 /usr/local/bin/repo
+          python3 -m pip install --user --break-system-packages pyyaml
+
+      - name: Sync Android Common 5.15
+        run: |
+          set -euxo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/android-kernel"
+          cd "$GITHUB_WORKSPACE/android-kernel"
+          repo init -u https://android.googlesource.com/kernel/manifest -b common-android14-5.15
+          repo sync -j"$(nproc)" -c --no-tags --optimized-fetch --force-sync
+          python3 "$GITHUB_WORKSPACE/.github/scripts/pin_gki_source.py" \
+            --source "$GITHUB_WORKSPACE/android-kernel" \
+            --lock "$GITHUB_WORKSPACE/porting/a13ve/kernel-source.lock"
+
+      - name: Compare source inventory against 5.15
+        run: |
+          set -euxo pipefail
+          cd "$GITHUB_WORKSPACE/android-kernel/common"
+          find . -type f -printf '%P\\n' | LC_ALL=C sort > "$GITHUB_WORKSPACE/target-5.15-paths.txt"
+          python3 "$GITHUB_WORKSPACE/.github/scripts/a13ve_port_audit.py" \
+            --reference "$GITHUB_WORKSPACE/reference/4.19" \
+            --expected-commit b06c9be803e4d6e8621a64c7190a788a26a3e544 \
+            --target-path-list "$GITHUB_WORKSPACE/target-5.15-paths.txt" \
+            --json-out "$GITHUB_WORKSPACE/reports/a13ve-4.19-to-5.15.json" \
+            --markdown-out "$GITHUB_WORKSPACE/reports/a13ve-4.19-to-5.15.md"
+
+      - name: Upload driver inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: a13ve-4.19-to-5.15-inventory
+          path: reports/
+          if-no-files-found: error
