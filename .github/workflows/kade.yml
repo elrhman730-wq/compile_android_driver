@@ -66,6 +66,13 @@ jobs:
           cd "${GITHUB_WORKSPACE}/ci-kade"
           lyenv init .
 
+      - name: Checkout pinned Kade plugin source
+        run: |
+          set -euxo pipefail
+          git clone https://github.com/systemnb/lyenv-plugin-center.git "${GITHUB_WORKSPACE}/_kade_plugin"
+          git -C "${GITHUB_WORKSPACE}/_kade_plugin" checkout --detach f24571af839a32f360593d13676336a4132b4966
+          test -f "${GITHUB_WORKSPACE}/_kade_plugin/plugins/kade/manifest.yaml"
+
       - name: Validate clean build configuration
         run: |
           set -euxo pipefail
@@ -82,8 +89,11 @@ jobs:
           assert "driver" not in overrides["gki"], "Baseline must not inject external drivers"
           assert "abi" not in cfg, "Baseline must not patch ABI symbols"
           steps = cfg["flow"]["steps"]
-          assert steps == ["kade prepare", "kade deps", "kade sync", "kade build", "kade export"]
-          print("Clean GKI 5.15 configuration validated.")
+          assert steps[:3] == ["kade prepare", "kade deps", "kade sync"]
+          assert "pin_gki_source.py" in steps[3]
+          assert steps[4:] == ["kade build", "kade export"]
+          assert cfg["project"]["plugin_source"] == "../_kade_plugin/plugins/kade"
+          print("Pinned clean GKI 5.15 configuration validated.")
           PY
 
       - name: Run kade flow
