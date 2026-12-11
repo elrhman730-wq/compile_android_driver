@@ -1,4 +1,4 @@
-schema: 1
+schema: 2
 device:
   model: SM-A137F
   codename: a13ve
@@ -12,10 +12,12 @@ baseline:
   kernel_version: "5.15.216"
   release_date: "2026-12-05"
 device_source:
-  status: not-imported
-  repository: null
-  branch: null
-  commit: null
+  status: pinned-submodule
+  repository: https://github.com/elrhman730-wq/android_kernel_samsung_mt6768-k419
+  path: reference/4.19
+  branch: legion-mt6768
+  commit: b06c9be803e4d6e8621a64c7190a788a26a3e544
+  license: GPL-2.0
 build_policy:
   clean_baseline: true
   kernelsu: false
@@ -23,3 +25,4 @@ build_policy:
   kpm: false
   external_driver_injection: false
   abi_symbol_patching: false
+  automatic_vendor_driver_copy: false
